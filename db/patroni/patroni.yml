@@ -1,0 +1,52 @@
+# Shared Patroni config for pg1 and pg2.
+# Per-node values (name, connect addresses) and passwords come from PATRONI_* environment variables.
+scope: shopcluster
+namespace: /service/
+
+restapi:
+  listen: 0.0.0.0:8008
+
+etcd3:
+  hosts: etcd:2379
+
+bootstrap:
+  dcs:
+    ttl: 20                  # leader lock lifetime; ttl >= loop_wait + 2*retry_timeout
+    loop_wait: 5
+    retry_timeout: 5
+    synchronous_mode: true   # a commit is acknowledged only once the replica has it (no data loss on failover)
+    postgresql:
+      use_pg_rewind: true    # lets the old primary rejoin as a replica after failover
+      use_slots: true
+      parameters:
+        wal_level: replica
+        hot_standby: "on"
+        max_wal_senders: 10
+        max_replication_slots: 10
+        wal_keep_size: 128MB
+        password_encryption: scram-sha-256
+  initdb:
+    - encoding: UTF8
+    - data-checksums         # required by pg_rewind
+  pg_hba:
+    - local all all trust
+    - host replication replicator 0.0.0.0/0 scram-sha-256
+    - host all all 0.0.0.0/0 scram-sha-256
+  post_bootstrap: /usr/local/bin/post_bootstrap.sh
+
+postgresql:
+  listen: 0.0.0.0:5432
+  data_dir: /var/lib/postgresql/data/pgdata
+  bin_dir: /usr/lib/postgresql/16/bin
+  pgpass: /tmp/pgpass
+  authentication:
+    superuser:
+      username: postgres
+    replication:
+      username: replicator
+
+tags:
+  nofailover: false
+  noloadbalance: false
+  clonefrom: false
+  nosync: false

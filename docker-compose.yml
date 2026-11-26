@@ -1,12 +1,102 @@
-# Distributed Online Shopping Platform: compose skeleton (step 1: networks only).
-# Services are added tier by tier:
-#   Member 1: haproxy (public LB)
-#   Member 2: etcd, pg1, pg2, haproxy-db, pgbouncer
+# Distributed Online Shopping Platform
+# Each member owns one block below. Keep blocks separate to avoid merge conflicts.
+#   Member 1: haproxy (public LB), monitoring
+#   Member 2: DB tier (etcd, pg1, pg2, haproxy-db, pgbouncer)  <- this block
 #   Member 3: frontend, app1, app2, app3
+
 networks:
   frontend-net:
   app-net:
   db-net:
-    internal: true   # DB tier not reachable from outside
+    internal: true   # the DB tier is not reachable from outside
 
-services: {}
+volumes:
+  etcd-data:
+  pg1-data:
+  pg2-data:
+
+x-patroni-env: &patroni-env
+  PATRONI_SCOPE: shopcluster
+  PATRONI_SUPERUSER_PASSWORD: ${PG_SUPERUSER_PASSWORD:-postgres_pw}
+  PATRONI_REPLICATION_PASSWORD: ${PG_REPLICATION_PASSWORD:-replicator_pw}
+  APP_DB_NAME: ${APP_DB_NAME:-shopdb}
+  APP_DB_USER: ${APP_DB_USER:-shop_app}
+  APP_DB_PASSWORD: ${APP_DB_PASSWORD:-shop_app_pw}
+
+services:
+  # ===================== Member 2: database tier =====================
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.17
+    command:
+      - etcd
+      - --name=etcd0
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd:2379
+    volumes:
+      - etcd-data:/etcd-data
+    networks: [db-net]
+    restart: unless-stopped
+
+  pg1:
+    build:
+      context: ./db
+      dockerfile: patroni/Dockerfile
+    hostname: pg1
+    environment:
+      <<: *patroni-env
+      PATRONI_NAME: pg1
+      PATRONI_RESTAPI_CONNECT_ADDRESS: pg1:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: pg1:5432
+    volumes:
+      - pg1-data:/var/lib/postgresql/data
+    networks: [db-net]
+    depends_on: [etcd]
+    restart: "no"          # failover tests stop nodes on purpose; scripts bring them back
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8008/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  pg2:
+    build:
+      context: ./db
+      dockerfile: patroni/Dockerfile
+    hostname: pg2
+    environment:
+      <<: *patroni-env
+      PATRONI_NAME: pg2
+      PATRONI_RESTAPI_CONNECT_ADDRESS: pg2:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: pg2:5432
+    volumes:
+      - pg2-data:/var/lib/postgresql/data
+    networks: [db-net]
+    depends_on: [etcd]
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8008/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  haproxy-db:
+    image: haproxy:2.9-alpine
+    volumes:
+      - ./db/haproxy-db/haproxy-db.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    networks: [db-net]
+    depends_on: [pg1, pg2]
+    restart: unless-stopped
+
+  pgbouncer:
+    build: ./db/pgbouncer
+    environment:
+      APP_DB_NAME: ${APP_DB_NAME:-shopdb}
+      APP_DB_USER: ${APP_DB_USER:-shop_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-shop_app_pw}
+    ports:
+      - "6432:6432"        # handy for DBeaver/pgAdmin during development
+    networks: [app-net, db-net]
+    depends_on: [haproxy-db]
+    restart: unless-stopped
+  # ===================================================================
