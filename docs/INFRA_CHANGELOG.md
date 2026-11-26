@@ -4,6 +4,17 @@ Running log of all infrastructure, load balancing, scripting, testing, and docum
 
 ---
 
+## [Phase 2] — 2026-11-26: Lifecycle & App-Node Failover Scripts
+- **Phase Doc:** [docs/phases/phase-2-scripts.md](phases/phase-2-scripts.md)
+- **Changes:**
+  - Added `scripts/_infra-common.sh` (shared Compose mode auto-detection, `.env` CRLF-safe loader, `MSYS_NO_PATHCONV=1`, node validation, HAProxy CSV stats query).
+  - Added `scripts/up.sh` and `scripts/down.sh` for clean stack startup, readiness polling, URL printing, and teardown.
+  - Added `scripts/kill-node.sh` and `scripts/restore-node.sh` to simulate app node crashes/recoveries and verify HAProxy `DOWN`/`UP` transitions.
+- **Verification:**
+  - Scripts written with LF line endings; awaiting user execution in Git Bash.
+
+---
+
 ## [Phase 1] — 2026-11-26: Core Compose Layout, Network Isolation & HAProxy #1
 - **Phase Doc:** [docs/phases/phase-1-infra.md](phases/phase-1-infra.md)
 - **Changes:**
