@@ -1,0 +1,12 @@
+# Distributed Online Shopping Platform: compose skeleton (step 1: networks only).
+# Services are added tier by tier:
+#   Member 1: haproxy (public LB)
+#   Member 2: etcd, pg1, pg2, haproxy-db, pgbouncer
+#   Member 3: frontend, app1, app2, app3
+networks:
+  frontend-net:
+  app-net:
+  db-net:
+    internal: true   # DB tier not reachable from outside
+
+services: {}

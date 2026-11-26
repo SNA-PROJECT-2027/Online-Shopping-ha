@@ -1,0 +1,15 @@
+node_modules/
+.env
+*.log
+dist/
+build/
+# LaTeX
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.pdf
+# Docker volumes
+pgdata*/
+etcd-data/
+.DS_Store
