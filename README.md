@@ -64,7 +64,7 @@
 ---
 
 ## 2. Architecture diagram (PlantUML)
-
+![Network Topology](docs/diagrams/diagramm.png)
 Saved in the repo as `docs/diagrams/topology.puml`.
 
 ```plantuml
