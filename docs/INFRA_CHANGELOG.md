@@ -15,4 +15,4 @@ Running log of all infrastructure, load balancing, scripting, testing, and docum
   - Created `docker-compose.standalone.yml` with `nginx:alpine` + `node:20-alpine` stubs for standalone Member 1 validation.
 - **Verification:**
   - `docker compose -f docker-compose.yml -f docker-compose.standalone.yml config --quiet` passed (`exit 0`).
-  - Live `up -d` test pending Docker Desktop startup.
+  - Live standalone stack verified on Docker Desktop: `haproxy -c` valid, `GET /` returned `200` (`X-Backend-Tier: frontend`), 6 consecutive `GET /api/ping` requests rotated cleanly across `app2` → `app3` → `app1`, and `http://localhost:8404/stats` returned `200`.

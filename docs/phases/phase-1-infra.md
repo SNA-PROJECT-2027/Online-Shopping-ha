@@ -48,4 +48,8 @@ Phase 1 establishes the core Docker Compose network isolation, repository hygien
 ## Validation Log
 
 - `docker compose -f docker-compose.yml -f docker-compose.standalone.yml config --quiet`: **Passed (exit 0)**.
-- Live container boot (`up -d`) and HTTP endpoint tests: **Pending Docker Desktop daemon startup**.
+- `docker compose ... exec -T haproxy haproxy -c -f /usr/local/etc/haproxy/haproxy.cfg`: **Passed**.
+- Live routing & load-balancing verification (`http://localhost/`, `http://localhost/api/ping`, `http://localhost:8404/stats`): **Passed**:
+  - `GET /` → `200 OK`, `X-Backend-Tier: frontend`
+  - `GET /api/ping` (6 consecutive requests) → `200 OK`, rotating `X-Backend-Server` across `app2`, `app3`, `app1`, `app2`, `app3`, `app1`
+  - `GET http://localhost:8404/stats` → `200 OK` (32,176 bytes)
