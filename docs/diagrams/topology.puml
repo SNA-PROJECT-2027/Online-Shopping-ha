@@ -1,0 +1,48 @@
+@startuml
+title Distributed Online Shopping Platform: Network Topology
+skinparam componentStyle rectangle
+skinparam shadowing false
+
+actor "Client\n(Browser)" as client
+
+package "frontend-net" {
+  component "HAProxy #1\nLoad Balancer\n:80  (stats :8404)\nhealth checks" as lb
+  component "Frontend\nNginx + React\n(stateless)" as fe
+}
+
+package "app-net" {
+  component "App Server 1\nNode/Express :3000" as app1
+  component "App Server 2\nNode/Express :3000" as app2
+  component "App Server 3\nNode/Express :3000" as app3
+  component "PgBouncer\n:6432" as pgb
+}
+
+package "db-net" {
+  component "HAProxy #2\nDB router\n:5000 primary\n:5001 replica" as dbh
+  database "pg1\nPatroni + PostgreSQL" as pg1
+  database "pg2\nPatroni + PostgreSQL" as pg2
+  component "etcd\n(Patroni DCS)" as etcd
+}
+
+client --> lb : HTTP :80
+lb --> fe : "/"
+lb --> app1 : "/api  (round-robin\n+ GET /health)"
+lb --> app2
+lb --> app3
+
+app1 --> pgb
+app2 --> pgb
+app3 --> pgb
+pgb --> dbh : single DB endpoint
+dbh --> pg1 : checks :8008/primary
+dbh --> pg2 : checks :8008/primary
+pg1 <--> pg2 : streaming\nreplication
+pg1 --> etcd : leader lock
+pg2 --> etcd : leader lock
+
+note bottom of dbh
+  Only the node answering 200 on /primary
+  receives writes. After a failure, Patroni
+  promotes the replica and HAProxy switches.
+end note
+@enduml
