@@ -1,12 +1,41 @@
-# Distributed Online Shopping Platform: compose skeleton (step 1: networks only).
-# Services are added tier by tier:
-#   Member 1: haproxy (public LB)
-#   Member 2: etcd, pg1, pg2, haproxy-db, pgbouncer
-#   Member 3: frontend, app1, app2, app3
+# Distributed Online Shopping Platform
+# Each member owns one block below. Keep blocks separate to avoid merge conflicts.
+#   Member 1: haproxy (public LB), monitoring
+#   Member 2: DB tier (etcd, pg1, pg2, haproxy-db, pgbouncer)
+#   Member 3: App tier (frontend, app1, app2, app3)
+#
+# Standalone Member 1 testing (without Member 2/3 code):
+#   docker compose -f docker-compose.yml -f docker-compose.standalone.yml up -d
+
 networks:
   frontend-net:
   app-net:
   db-net:
-    internal: true   # DB tier not reachable from outside
+    internal: true   # Strictly isolated: only PgBouncer bridges app-net and db-net
 
-services: {}
+services:
+  # ===================== Member 1: infrastructure & LB =====================
+  haproxy:
+    image: haproxy:2.9-alpine
+    ports:
+      - "${HAPROXY_HTTP_PORT:-80}:80"
+      - "${HAPROXY_STATS_PORT:-8404}:8404"
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    networks:
+      - frontend-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "haproxy", "-c", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+  # =========================================================================
+
+  # ===================== Member 2: database tier ===========================
+  # Merged from Member 2's branch: etcd, pg1, pg2, haproxy-db, pgbouncer
+  # =========================================================================
+
+  # ===================== Member 3: application tier ========================
+  # Merged from Member 3's branch: frontend, app1, app2, app3
+  # =========================================================================

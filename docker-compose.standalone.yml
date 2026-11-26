@@ -1,0 +1,81 @@
+# Standalone testing override for Member 1 (Infrastructure & Load Balancing).
+# Provides lightweight stub containers for frontend and app1..app3 without
+# modifying Member 3's frontend/ or backend/ directories.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.standalone.yml up -d
+
+x-app-stub: &app-stub
+  image: node:20-alpine
+  networks:
+    - frontend-net
+    - app-net
+  restart: "no"   # Allow kill-node.sh / Test 1 to simulate hard node crashes
+  command:
+    - node
+    - -e
+    - |
+      const http = require('http');
+      const id = process.env.NODE_ID || 'app';
+      http.createServer((req, res) => {
+        if (req.url === '/health') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ status: 'ok', node: id }));
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, server: id, method: req.method, path: req.url, ts: new Date().toISOString() }));
+      }).listen(3000, '0.0.0.0', () => console.log(id + ' stub listening on :3000'));
+  healthcheck:
+    test:
+      [
+        "CMD",
+        "node",
+        "-e",
+        "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      ]
+    interval: 3s
+    timeout: 2s
+    retries: 3
+
+services:
+  frontend:
+    image: nginx:alpine
+    networks:
+      - frontend-net
+    restart: unless-stopped
+    command:
+      - /bin/sh
+      - -c
+      - |
+        cat <<'EOF' > /usr/share/nginx/html/index.html
+        <!DOCTYPE html>
+        <html lang="en">
+        <head><meta charset="UTF-8"><title>Online Shopping HA (Infra Stub)</title></head>
+        <body>
+          <h1>Distributed Online Shopping Platform (Frontend Stub)</h1>
+          <p>Served via HAProxy #1 -> frontend-net -> frontend:80</p>
+          <p><a href="/api/ping">Test /api/ping</a></p>
+        </body>
+        </html>
+        EOF
+        exec nginx -g 'daemon off;'
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+
+  app1:
+    <<: *app-stub
+    environment:
+      NODE_ID: app1
+
+  app2:
+    <<: *app-stub
+    environment:
+      NODE_ID: app2
+
+  app3:
+    <<: *app-stub
+    environment:
+      NODE_ID: app3
