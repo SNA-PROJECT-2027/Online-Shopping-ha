@@ -1,7 +1,7 @@
 # Distributed Online Shopping Platform: Project Plan
 
-Module: Systems & Network Administration (M1-RSE), University of Algiers 1
-Stack: Docker + Compose · HAProxy · React · Node.js/Express · PostgreSQL + Patroni (etcd) · PgBouncer · JWT · Git · LaTeX + PlantUML
+**Module:** Systems & Network Administration (M1-RSE), University of Algiers 1  
+**Stack:** Docker + Compose · HAProxy · React · Node.js/Express · PostgreSQL + Patroni (etcd) · PgBouncer · JWT · Git · LaTeX + PlantUML
 
 ---
 
@@ -9,10 +9,11 @@ Stack: Docker + Compose · HAProxy · React · Node.js/Express · PostgreSQL + P
 
 ### Member 1: Infrastructure, load balancing and monitoring
 **Branch:** `infra`
+
 **Tasks**
 - Design the Docker Compose layout and the three networks (`frontend-net`, `app-net`, `db-net`).
 - Configure HAProxy #1 (public entry point): `/` goes to the frontend, `/api` goes to the app servers. Choose the balancing algorithm and set up health checks that remove dead nodes.
-- Enable the HAProxy stats page (:8404).
+- Enable the HAProxy stats page (`:8404`).
 - Write the scripts: `up.sh`, `down.sh`, `kill-node.sh`, `restore-node.sh`.
 - Test 1: app server failure. Test 3: request distribution under normal load.
 - Draw the topology diagram. Write the report sections on infrastructure and load balancer.
@@ -22,10 +23,11 @@ Stack: Docker + Compose · HAProxy · React · Node.js/Express · PostgreSQL + P
 
 ### Member 2: Database tier (replication and failover)
 **Branch:** `database`
+
 **Tasks**
 - PostgreSQL schema (`users`, `products`, `orders`, `order_items`) with constraints (`CHECK (stock >= 0)`, unique idempotency key) and seed data.
 - Patroni cluster: `pg1` + `pg2` coordinated by `etcd`, with streaming replication.
-- HAProxy #2: port 5000 goes to the primary, port 5001 goes to the replica, using Patroni's REST health checks (`/primary`, `/replica`).
+- HAProxy #2: port `5000` goes to the primary, port `5001` goes to the replica, using Patroni's REST health checks (`/primary`, `/replica`).
 - PgBouncer in front of HAProxy #2, so the app has a single DB endpoint.
 - Failover procedure and scripts (kill the primary, observe the promotion, rejoin the old primary).
 - Test 2: primary DB failure. Test 4: consistency and durability of orders and stock before and after failover.
@@ -35,6 +37,7 @@ Stack: Docker + Compose · HAProxy · React · Node.js/Express · PostgreSQL + P
 
 ### Member 3: Application tier (backend and frontend)
 **Branch:** `app`
+
 **Tasks**
 - Express API:
   - `POST /api/login` (JWT)
@@ -73,7 +76,7 @@ skinparam shadowing false
 actor "Client\n(Browser)" as client
 
 package "frontend-net" {
-  component "HAProxy #1\nLoad Balancer\n:80  (stats :8404)\nhealth checks" as lb
+  component "HAProxy #1\nLoad Balancer\n:80 (stats :8404)\nhealth checks" as lb
   component "Frontend\nNginx + React\n(stateless)" as fe
 }
 
@@ -93,10 +96,9 @@ package "db-net" {
 
 client --> lb : HTTP :80
 lb --> fe : "/"
-lb --> app1 : "/api  (round-robin\n+ GET /health)"
+lb --> app1 : "/api (round-robin\n+ GET /health)"
 lb --> app2
 lb --> app3
-
 app1 --> pgb
 app2 --> pgb
 app3 --> pgb
@@ -108,97 +110,96 @@ pg1 --> etcd : leader lock
 pg2 --> etcd : leader lock
 
 note bottom of dbh
-  Only the node answering 200 on /primary
-  receives writes. After a failure, Patroni
-  promotes the replica and HAProxy switches.
+  Only the node answering 200 on /primary receives writes.
+  After a failure, Patroni promotes the replica and HAProxy switches.
 end note
 @enduml
 ```
 
-**Ports and networks**
+### Ports and networks
 
 | Component | Network(s) | Port |
 |---|---|---|
-| HAProxy #1 | frontend-net (+ host) | 80, 8404 (stats) |
-| Frontend (Nginx) | frontend-net | 80 (internal) |
-| App servers x3 | frontend-net, app-net | 3000 |
-| PgBouncer | app-net, db-net | 6432 |
-| HAProxy #2 | db-net | 5000 (primary), 5001 (replica) |
-| pg1, pg2 (Patroni) | db-net | 5432 (PostgreSQL), 8008 (REST) |
-| etcd | db-net | 2379 |
+| HAProxy #1 | `frontend-net` (+ host) | `80`, `8404` (stats) |
+| Frontend (Nginx) | `frontend-net` | `80` (internal) |
+| App servers x3 | `frontend-net`, `app-net` | `3000` |
+| PgBouncer | `app-net`, `db-net` | `6432` |
+| HAProxy #2 | `db-net` | `5000` (primary), `5001` (replica) |
+| `pg1`, `pg2` (Patroni) | `db-net` | `5432` (PostgreSQL), `8008` (REST) |
+| `etcd` | `db-net` | `2379` |
 
-Design notes to justify in the report:
+**Design notes to justify in the report:**
 - The DB network is isolated: only PgBouncer can reach it from the app side.
 - JWT keeps the app servers stateless, so no sticky sessions are needed.
-- Known single points of failure to discuss: HAProxy #1, HAProxy #2, PgBouncer, and a single etcd node. These can be removed with replicas/keepalived or an etcd cluster, which is out of scope here.
+- Known single points of failure to discuss: HAProxy #1, HAProxy #2, PgBouncer, and a single `etcd` node. These can be removed with replicas/keepalived or an `etcd` cluster, which is out of scope here.
 
 ---
 
 ## 3. Repository skeleton
 
-```
+```text
 online-shopping-ha/
 ├── README.md
 ├── .gitignore
 ├── .env.example
 ├── docker-compose.yml
 │
-├── haproxy/                  # Member 1
-│   └── haproxy.cfg           # public LB: frontend + /api backends, stats
+├── haproxy/                    # Member 1
+│   └── haproxy.cfg             # public LB: frontend + /api backends, stats
 │
-├── frontend/                 # Member 3
+├── frontend/                   # Member 3
 │   ├── Dockerfile
 │   ├── nginx.conf
 │   ├── package.json
 │   └── src/
 │       ├── App.jsx
 │       ├── api.js
-│       └── pages/            # Login, Catalogue, Cart, Orders, Stock
+│       └── pages/              # Login, Catalogue, Cart, Orders, Stock
 │
-├── backend/                  # Member 3
+├── backend/                    # Member 3
 │   ├── Dockerfile
 │   ├── package.json
 │   └── src/
 │       ├── server.js
-│       ├── db.js             # pool + retry/reconnect
+│       ├── db.js               # pool + retry/reconnect
 │       ├── middleware/auth.js
-│       └── routes/           # auth, products, cart, orders, admin, health
+│       └── routes/             # auth, products, cart, orders, admin, health
 │
-├── db/                       # Member 2
-│   ├── patroni/              # patroni1.yml, patroni2.yml, Dockerfile
-│   ├── haproxy-db/           # haproxy-db.cfg
-│   ├── pgbouncer/            # pgbouncer.ini, userlist.txt
-│   └── init/                 # schema.sql, seed.sql
+├── db/                         # Member 2
+│   ├── patroni/                # patroni1.yml, patroni2.yml, Dockerfile
+│   ├── haproxy-db/             # haproxy-db.cfg
+│   ├── pgbouncer/              # pgbouncer.ini, userlist.txt
+│   └── init/                   # schema.sql, seed.sql
 │
 ├── scripts/
-│   ├── up.sh                 # Member 1
-│   ├── down.sh               # Member 1
-│   ├── kill-node.sh          # Member 1
-│   ├── restore-node.sh       # Member 1
-│   ├── failover-db.sh        # Member 2
-│   └── check-consistency.sh  # Member 2
+│   ├── up.sh                   # Member 1
+│   ├── down.sh                 # Member 1
+│   ├── kill-node.sh            # Member 1
+│   ├── restore-node.sh         # Member 1
+│   ├── failover-db.sh          # Member 2
+│   └── check-consistency.sh    # Member 2
 │
 ├── tests/
-│   ├── lb-distribution/      # Member 1: ab / wrk scripts
-│   ├── app-failure/          # Member 1
-│   ├── db-failover/          # Member 2
-│   ├── consistency/          # Member 2
-│   └── concurrency/          # Member 3: JMeter / Locust
+│   ├── lb-distribution/        # Member 1: ab / wrk scripts
+│   ├── app-failure/            # Member 1
+│   ├── db-failover/            # Member 2
+│   ├── consistency/            # Member 2
+│   └── concurrency/            # Member 3: JMeter / Locust
 │
 ├── docs/
-│   └── diagrams/             # topology.puml, sequence.puml, replication.puml
+│   └── diagrams/               # topology.puml, sequence.puml, replication.puml
 │
 └── report/
-    ├── main.tex              # Member 1 assembles
+    ├── main.tex                # Member 1 assembles
     ├── sections/
-    │   ├── architecture.tex  # Member 1
-    │   ├── database.tex      # Member 2
-    │   ├── application.tex   # Member 3
-    │   └── tests.tex         # all
+    │   ├── architecture.tex    # Member 1
+    │   ├── database.tex        # Member 2
+    │   ├── application.tex     # Member 3
+    │   └── tests.tex           # all
     └── figures/
 ```
 
-**Git workflow:** `main` is protected by convention. Work on `infra`, `database` and `app`, merge into `main` through pull requests, and tag the first working integration as `v0.1`.
+**Git workflow:** `main` is protected by convention. Work on `infra`, `database`, and `app`, merge into `main` through pull requests, and tag the first working integration as `v0.1`.
 
 ---
 
@@ -211,6 +212,3 @@ online-shopping-ha/
 | 3 | Integration: full compose stack, API through PgBouncer and HAProxy #2 |
 | 4 | The four test scenarios, collect evidence (screenshots, logs, stats page) |
 | 5 | Report, slides/demo recording, final review |
-
- 
- 
