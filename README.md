@@ -212,3 +212,34 @@ online-shopping-ha/
 | 3 | Integration: full compose stack, API through PgBouncer and HAProxy #2 |
 | 4 | The four test scenarios, collect evidence (screenshots, logs, stats page) |
 | 5 | Report, slides/demo recording, final review |
+
+## Getting Started
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/SNA-PROJECT-2027/Online-Shopping-ha.git
+   cd Online-Shopping-ha
+   ```
+2. **Create a local environment file**
+   ```bash
+   cp .env.example .env
+   # Edit .env and replace the placeholder secrets (e.g., passwords, JWT secret) with values suitable for your environment.
+   ```
+3. **Start the infrastructure** (full stack or Member 1 stub)
+   ```bash
+   # Full stack (Member 1‑3)
+   docker compose up -d --build
+
+   # Member 1 only (uses the stub override)
+   docker compose -f docker-compose.yml -f docker-compose.standalone.yml up -d --build
+   ```
+4. **Verify it works**
+   - Open `http://localhost` – you should see the frontend stub page.
+   - Open `http://localhost:8404/stats` – HAProxy stats page should list all back‑ends as **UP**.
+   - Run `./scripts/up.sh` and `./scripts/kill-node.sh app2` / `./scripts/restore-node.sh app2` to test failure handling.
+5. **Shutdown**
+   ```bash
+   docker compose down
+   ```
+
+> **Note:** `.env` is listed in `.gitignore` and must never be committed. The repository already enforces LF line endings for all `*.sh`, `*.yml`, and other config files via `.gitattributes`.
