@@ -26,6 +26,35 @@ if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>
 fi
 
 # Determine whether to include docker-compose.standalone.yml.
+# Detect which compose command is available. Prefer the newer "docker compose" sub‑command;
+# if it is missing, fall back to the legacy "docker‑compose" binary.
+if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+  COMPOSE_TYPE="new"
+elif command -v docker-compose >/dev/null 2>&1; then
+  COMPOSE_TYPE="legacy"
+else
+  echo "ERROR: Neither 'docker compose' nor 'docker-compose' is available. Install Docker Desktop with Compose V2 enabled." >&2
+  exit 1
+fi
+
+# Helper that forwards to the appropriate command
+compose_cmd() {
+  if [[ "$COMPOSE_TYPE" == "new" ]]; then
+    docker compose "$@"
+  else
+    docker-compose "$@"
+  fi
+}
+# Detect which compose command is available. Prefer the newer "docker compose" sub‑command;
+# if it is missing, fall back to the legacy "docker-compose" binary.
+if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+  COMPOSE_CMD="docker compose"
+elif command -v docker-compose >/dev/null 2>&1; then
+  COMPOSE_CMD="docker-compose"
+else
+  echo "ERROR: Neither 'docker compose' nor 'docker-compose' is available. Install Docker Desktop with Compose V2 enabled." >&2
+  exit 1
+fi
 use_standalone_override() {
   case "$INFRA_MODE" in
     standalone) return 0 ;;
@@ -48,6 +77,8 @@ use_standalone_override() {
 }
 
 compose_cmd() {
+  $COMPOSE_CMD "$@"
+}
   if use_standalone_override; then
     docker compose -f docker-compose.yml -f docker-compose.standalone.yml "$@"
   else
