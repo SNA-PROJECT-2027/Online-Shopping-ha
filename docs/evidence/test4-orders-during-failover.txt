@@ -1,0 +1,48 @@
+== Test 4: orders during failover  (run TEST002001) ==
+primary: pg2   client container: pg1   workers: 4
+[1] Creating the order function and 3 TEST products with 5000 units each...
+    test product ids: 9 10 11
+[2] Starting 4 order writers inside pg1...
+[3] Normal operation for 10 s...
+[4] KILLING the primary (pg2) now...
+ Container crm-pg2-1 Killing 
+ Container crm-pg2-1 Killed 
+[5] Waiting for the replica to be promoted...
+    pg1 is the new primary, 23 s after the kill
+[6] Writers keep going for 20 s more...
+[7] Stopping writers...
+[8] Restarting the old primary (pg2) as a replica...
+ Container crm-pg2-1 Starting 
+ Container crm-pg2-1 Started 
+    pg2 is back (replica endpoint answered 200)
+
+== Analysis ==
+orders attempted by the clients                      384
+  confirmed on first answer (OK)                     384
+  confirmed after a retry that found it already stored 0   <- ack lost in the crash, idempotency key prevented a 2nd order
+  out of stock                                       0
+  gave up after 120 s                                0
+orders that needed more than one attempt             4
+slowest order (seconds, includes the failover)       24.24
+orders stored in the database for this run           384
+ACKNOWLEDGED ORDERS MISSING FROM THE DATABASE        0
+orders stored but never acknowledged to a client     0
+DUPLICATE idempotency keys in the database           0
+
+== Consistency check ==
+check                       violations
+--------------------------  ----------
+negative_stock              0
+stock_vs_orders_mismatch    0
+order_total_mismatch        0
+orders_without_items        0
+
+ orders | items_sold | stock_left 
+--------+------------+------------
+    384 |        384 |      14809
+(1 row)
+
+RESULT: PASS: data is consistent
+
+TEST 4 RESULT: PASS: no lost orders, no duplicates, data consistent
+Evidence saved in: tests/db-failover/results/TEST002001/   (remove test data with: bash tests/db-failover/cleanup-test-data.sh)
