@@ -4,6 +4,13 @@ Running log of all infrastructure, load balancing, scripting, testing, and docum
 
 ---
 
+## [Docs] — 2026-11-27: Member 1 Master Roadmap & Progress Checklist
+- **Progress Tracker:** [docs/MEMBER1_PROGRESS.md](MEMBER1_PROGRESS.md)
+- **Changes:**
+  - Created `docs/MEMBER1_PROGRESS.md` containing the full Phase 1–5 roadmap, current status table, and detailed checklists for every Member 1 deliverable.
+
+---
+
 ## [Phase 2] — 2026-11-26: Lifecycle & App-Node Failover Scripts
 - **Phase Doc:** [docs/phases/phase-2-scripts.md](phases/phase-2-scripts.md)
 - **Changes:**
