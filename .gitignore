@@ -3,13 +3,27 @@ node_modules/
 *.log
 dist/
 build/
+
 # LaTeX
 report/*.aux
+report/*.fdb_latexmk
+report/*.fls
 report/*.log
 report/*.out
-report/*.toc
 report/*.pdf
+report/*.synctex.gz
+report/*.toc
+
 # Docker volumes
 pgdata*/
 etcd-data/
+
+# Test outputs
+tests/**/*.log
+tests/**/*.csv
+tests/**/results/
+
+# OS / Editor
 .DS_Store
+Thumbs.db
+.vscode/
