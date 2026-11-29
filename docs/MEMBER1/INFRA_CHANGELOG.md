@@ -4,6 +4,18 @@ Running log of all infrastructure, load balancing, scripting, testing, and docum
 
 ---
 
+## [Phase 3] — 2026-11-29: Automated Load-Distribution & App-Failure Tests
+- **Phase Doc:** [docs/MEMBER1/phase-3-tests.md](phase-3-tests.md)
+- **Changes:**
+  - Fixed syntax error in `scripts/_infra-common.sh` and live-verified Phase 2 scripts (`up.sh`, `kill-node.sh app2`, `restore-node.sh app2`) in Git Bash.
+  - Created `tests/lb-distribution/run.sh` (concurrent `node:20-alpine` load test + `X-Backend-Server` tally + `:8404/stats;csv` capture).
+  - Created `tests/app-failure/run.sh` (continuous `/api` probe across baseline, `kill-node.sh`, and `restore-node.sh` phases).
+- **Verification:**
+  - **Test 3 (`lb-distribution`):** `300/300` HTTP 200 in `1.56s` (`192.2 req/s`), exact `100 / 100 / 100` (`33.3%`) split across `app1`, `app2`, `app3`.
+  - **Test 1 (`app-failure`):** `kill-node.sh` marked `app2` `DOWN` in `10s`; `restore-node.sh` restored `app2` `UP` in `8s`. Baseline `5/5` 200, Degraded `9/11` 200 (2 errors during `fall 2 @ 2s` detection window), Recovered `14/14` 200.
+
+---
+
 ## [Phase 3 – Test 1] — 2026-11-29: App-Node Failure & Recovery — Live Verified
 - **Test:** Manual node-failure test against the running standalone stack (`docker-compose.yml` + `docker-compose.standalone.yml`)
 - **Procedure:**

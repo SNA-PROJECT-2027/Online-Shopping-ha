@@ -12,8 +12,8 @@
 | Phase | Scope | Status | Phase Doc | Key Commit(s) |
 |---|---|---|---|---|
 | **Phase 1** | Repo hygiene, 3-network Compose, HAProxy #1, standalone stubs | **Completed & Live-Verified** | [phase-1-infra.md](phases/phase-1-infra.md) | `2c60f3c`, `79d6a2c` |
-| **Phase 2** | Lifecycle & failover scripts (`up.sh`, `down.sh`, `kill-node.sh`, `restore-node.sh`) | **Written & Pushed (Live Script Test Pending)** | [phase-2-scripts.md](phases/phase-2-scripts.md) | `bcc5b87` |
-| **Phase 3** | Automated Test 3 (`lb-distribution`) & Test 1 (`app-failure`) | **Test 1 Live-Verified ✅ / Test 3 Pending** | `docs/phases/phase-3-tests.md` *(planned)* | — |
+| **Phase 2** | Lifecycle & failover scripts (`up.sh`, `down.sh`, `kill-node.sh`, `restore-node.sh`) | **Completed & Live-Verified** | [phase-2-scripts.md](phase-2-scripts.md) | `bcc5b87` |
+| **Phase 3** | Automated Test 3 (`lb-distribution`) & Test 1 (`app-failure`) | **Completed & Live-Verified** | [phase-3-tests.md](phase-3-tests.md) | — |
 | **Phase 4** | Full-stack integration (Member 2 DB + Member 3 App + `v0.1` tag) | **Not Started** | `docs/phases/phase-4-integration.md` *(planned)* | — |
 | **Phase 5** | Topology diagram, LaTeX report (`main.tex`, `architecture.tex`, `tests.tex`) & demo | **Not Started** | `docs/phases/phase-5-report.md` *(planned)* | — |
 
@@ -41,16 +41,16 @@
 - [x] Create [scripts/restore-node.sh](../scripts/restore-node.sh) (restart + HAProxy `UP` & routing verification)
 - [x] Enforce LF line endings and Git executable permission (`100755`)
 - [x] Document in [phase-2-scripts.md](phases/phase-2-scripts.md), [INFRA_CHANGELOG.md](INFRA_CHANGELOG.md), and push to `main`
-- [ ] Run live script test in Git Bash (`bash scripts/up.sh`, `bash scripts/kill-node.sh app2`, `bash scripts/restore-node.sh app2`, `bash scripts/down.sh`)
+- [x] Run live script test in Git Bash (`bash scripts/up.sh`, `bash scripts/kill-node.sh app2`, `bash scripts/restore-node.sh app2`, `bash scripts/down.sh`)
 
 ---
 
 ## Phase 3 — Automated Test Suites (`tests/`)
-- [ ] **Test 3 (`tests/lb-distribution/`):** Dockerized `ab` / `wrk` load-distribution test script hitting `/api` via HAProxy #1
-- [ ] **Test 3 Evidence:** Capture per-backend request counts (`app1`, `app2`, `app3`), `X-Backend-Server` distribution, and `:8404/stats` screenshot/CSV
-- [x] **Test 1 (`tests/app-failure/`):** Manual live test — continuously sent `/api/ping` requests while simulating app2 crash and recovery
-- [x] **Test 1 Evidence:** 9 requests with app2 stopped → only app1/app3 served (zero errors); app2 restarted → automatically rejoined round-robin within 8s (2026-11-29)
-- [ ] Document results in `docs/phases/phase-3-tests.md`, update [INFRA_CHANGELOG.md](INFRA_CHANGELOG.md), and commit
+- [x] **Test 3 (`tests/lb-distribution/`):** Automated concurrent load-distribution script (`tests/lb-distribution/run.sh`) hitting `/api/ping` via HAProxy #1
+- [x] **Test 3 Evidence:** 300/300 HTTP 200 in 1.56s (`192.2 req/s`), exact `100/100/100` (`33.3%`) split across `app1`/`app2`/`app3`, `:8404/stats;csv` captured
+- [x] **Test 1 (`tests/app-failure/`):** Automated script (`tests/app-failure/run.sh`) sending continuous `/api/ping` requests while invoking `kill-node.sh` and `restore-node.sh`
+- [x] **Test 1 Evidence:** Baseline `5/5` 200; Degraded `9/11` 200 (2 errors in `fall 2 @ 2s` detection window, `app1`/`app3` served); Recovered `14/14` 200 with `app2` back in rotation
+- [x] Document results in [phase-3-tests.md](phase-3-tests.md), update [INFRA_CHANGELOG.md](INFRA_CHANGELOG.md), and commit
 
 ---
 
