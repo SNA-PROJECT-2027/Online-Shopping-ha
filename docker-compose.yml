@@ -26,6 +26,37 @@ x-patroni-env: &patroni-env
   APP_DB_USER: ${APP_DB_USER:-shop_app}
   APP_DB_PASSWORD: ${APP_DB_PASSWORD:-shop_app_pw}
 
+x-app-env: &app-env
+  PORT: "3000"
+  NODE_ENV: production
+  CORS_ORIGIN: "*"
+  DATABASE_URL: postgres://${APP_DB_USER:-shop_app}:${APP_DB_PASSWORD:-shop_app_pw}@pgbouncer:6432/${APP_DB_NAME:-shopdb}
+  DATABASE_READ_URL: postgres://${APP_DB_USER:-shop_app}:${APP_DB_PASSWORD:-shop_app_pw}@pgbouncer:6432/${APP_DB_NAME:-shopdb}_ro
+  DB_POOL_MAX: "10"
+  DB_IDLE_TIMEOUT_MS: "30000"
+  DB_CONNECTION_TIMEOUT_MS: "5000"
+  DB_SSL: "false"
+  AUTO_INIT_DB: "true"
+  JWT_SECRET: ${JWT_SECRET:-change_me_long_random_string}
+  JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+
+x-app-service: &app-service
+  build:
+    context: ./backend
+    dockerfile: Dockerfile
+  image: online-shopping-backend:latest
+  networks:
+    - frontend-net
+    - app-net
+  depends_on:
+    - pgbouncer
+  restart: "no"          # Allow kill-node.sh / Test 1 to simulate hard node crashes
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+    interval: 5s
+    timeout: 3s
+    retries: 5
+
 services:
   # ===================== Member 1: infrastructure & LB =====================
   haproxy:
@@ -124,4 +155,37 @@ services:
 
   # ===================== Member 3: application tier ========================
   # Merged from Member 3's branch: frontend, app1, app2, app3
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    networks:
+      - frontend-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/nginx-health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  app1:
+    <<: *app-service
+    hostname: app1
+    environment:
+      <<: *app-env
+      SERVER_ID: app1
+
+  app2:
+    <<: *app-service
+    hostname: app2
+    environment:
+      <<: *app-env
+      SERVER_ID: app2
+
+  app3:
+    <<: *app-service
+    hostname: app3
+    environment:
+      <<: *app-env
+      SERVER_ID: app3
   # =========================================================================

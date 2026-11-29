@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #f4f4f2;
+    background-image: radial-gradient(rgba(17, 17, 17, 0.03) 1px, transparent 0);
+    background-size: 20px 20px;
+    color: #111111;
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  }
+}
+
+.font-display-tight {
+  font-family: "Archivo", "Plus Jakarta Sans", sans-serif;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+}
