@@ -4,6 +4,22 @@ Running log of all infrastructure, load balancing, scripting, testing, and docum
 
 ---
 
+## [Phase 3 – Test 1] — 2026-11-29: App-Node Failure & Recovery — Live Verified
+- **Test:** Manual node-failure test against the running standalone stack (`docker-compose.yml` + `docker-compose.standalone.yml`)
+- **Procedure:**
+  1. Confirmed all 3 app nodes healthy: `app1`, `app2`, `app3` rotating in round-robin via HAProxy.
+  2. Stopped `app2` with `docker stop online-shopping-ha-app2-1` to simulate a hard crash.
+  3. Sent 9 consecutive `GET /api/ping` requests → all succeeded; only `app1` and `app3` served (zero errors, zero downtime).
+  4. Restarted `app2` with `docker start online-shopping-ha-app2-1`.
+  5. Waited ~8s for HAProxy health check to detect recovery.
+  6. Sent 9 more requests → full 3-node round-robin (`app3` → `app1` → `app2`) automatically resumed.
+- **Evidence:**
+  - **During failure:** 9 requests alternated `app1` ↔ `app3` with zero errors.
+  - **After recovery:** 9 requests rotated cleanly `app3` → `app1` → `app2` (all 3 nodes back).
+- **Result:** ✅ **PASSED** — HAProxy detects failure automatically (health check every 2s), reroutes with zero dropped requests, and re-adds recovered node without manual intervention.
+
+---
+
 ## [Docs] — 2026-11-27: Member 1 Master Roadmap & Progress Checklist
 - **Progress Tracker:** [docs/MEMBER1_PROGRESS.md](MEMBER1_PROGRESS.md)
 - **Changes:**
