@@ -4,6 +4,20 @@ Running log of all infrastructure, load balancing, scripting, testing, and docum
 
 ---
 
+## [Phase 4] — 2026-11-29: Full-Stack Integration (All 3 Members)
+- **Phase Doc:** [docs/MEMBER1/phase-4-integration.md](phase-4-integration.md)
+- **Changes:**
+  - Merged `origin/main` (`e08a5e2`, Member 3 React/Nginx frontend + Express API + unified PostgreSQL schema) into `dev/Ouarezki-hamza`.
+  - Updated `frontend/Dockerfile` (`npm ci` → `npm install`) to unblock Docker image build with out-of-sync `package-lock.json`.
+- **Verification:**
+  - `bash scripts/up.sh --full` started all 10 containers cleanly (`haproxy`, `frontend`, `app1`..`app3`, `pgbouncer`, `haproxy-db`, `pg1`, `pg2`, `etcd`).
+  - Verified strict network isolation from `app1`: `pgbouncer:6432` reachable, `pg1:5432` and `etcd:2379` blocked (`TIMEOUT`).
+  - Verified live routes: `GET /` (200), `GET /api/ping` (200), `GET /api/products` (200), `GET /api/topology` (200).
+  - **Test 3 on `/api/products`:** `150/150` HTTP 200 in `1.77s` (`84.8 req/s`), exact `50 / 50 / 50` (`33.3%`) split across `app1`, `app2`, `app3`.
+  - **Test 1 on `/api/products`:** `kill-node.sh` marked `app2` `DOWN` in `10s`, `restore-node.sh` restored `UP` in `7s`; `baseline` `6/6`, `degraded` `11/13` (2 errors in detection window), `recovered` `16/16`.
+
+---
+
 ## [Phase 3] — 2026-11-29: Automated Load-Distribution & App-Failure Tests
 - **Phase Doc:** [docs/MEMBER1/phase-3-tests.md](phase-3-tests.md)
 - **Changes:**

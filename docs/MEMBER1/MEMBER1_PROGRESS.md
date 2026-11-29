@@ -1,4 +1,4 @@
-﻿# Member 1 — Project Roadmap, Progress & Checklist
+# Member 1 — Project Roadmap, Progress & Checklist
 
 **Role:** Infrastructure, Load Balancing & Monitoring  
 **Module:** Systems & Network Administration (M1-RSE), University of Algiers 1  
@@ -14,7 +14,7 @@
 | **Phase 1** | Repo hygiene, 3-network Compose, HAProxy #1, standalone stubs | **Completed & Live-Verified** | [phase-1-infra.md](phases/phase-1-infra.md) | `2c60f3c`, `79d6a2c` |
 | **Phase 2** | Lifecycle & failover scripts (`up.sh`, `down.sh`, `kill-node.sh`, `restore-node.sh`) | **Completed & Live-Verified** | [phase-2-scripts.md](phase-2-scripts.md) | `bcc5b87` |
 | **Phase 3** | Automated Test 3 (`lb-distribution`) & Test 1 (`app-failure`) | **Completed & Live-Verified** | [phase-3-tests.md](phase-3-tests.md) | — |
-| **Phase 4** | Full-stack integration (Member 2 DB + Member 3 App + `v0.1` tag) | **Not Started** | `docs/phases/phase-4-integration.md` *(planned)* | — |
+| **Phase 4** | Full-stack integration (Member 2 DB + Member 3 App + `v0.1` tag) | **Completed & Live-Verified** | [phase-4-integration.md](phase-4-integration.md) | `e08a5e2` |
 | **Phase 5** | Topology diagram, LaTeX report (`main.tex`, `architecture.tex`, `tests.tex`) & demo | **Not Started** | `docs/phases/phase-5-report.md` *(planned)* | — |
 
 ---
@@ -55,12 +55,12 @@
 ---
 
 ## Phase 4 — Full-Stack Integration (All 3 Members)
-- [ ] Merge Member 2 (`db/`: Patroni `pg1`/`pg2`, `etcd`, `haproxy-db`, `pgbouncer`) into `docker-compose.yml`
-- [ ] Merge Member 3 (`frontend/`, `backend/`: React/Nginx + 3 Express replicas) into `docker-compose.yml`
-- [ ] Verify strict network isolation (`app1..app3` cannot reach `db-net` directly; only `pgbouncer` bridges `app-net` and `db-net`)
-- [ ] Verify end-to-end startup with `bash scripts/up.sh --full`
-- [ ] Re-run Test 1 and Test 3 against the full integrated stack (including real `/health` and `/api/products` routes)
-- [ ] Document integration in `docs/phases/phase-4-integration.md`, update [INFRA_CHANGELOG.md](INFRA_CHANGELOG.md), and tag `v0.1`
+- [x] Merge Member 2 (`db/`: Patroni `pg1`/`pg2`, `etcd`, `haproxy-db`, `pgbouncer`) into `docker-compose.yml`
+- [x] Merge Member 3 (`frontend/`, `backend/`: React/Nginx + 3 Express replicas) into `docker-compose.yml`
+- [x] Verify strict network isolation (`app1..app3` cannot reach `db-net` directly; only `pgbouncer` bridges `app-net` and `db-net`)
+- [x] Verify end-to-end startup with `bash scripts/up.sh --full`
+- [x] Re-run Test 1 and Test 3 against the full integrated stack (including real `/health` and `/api/products` routes)
+- [x] Document integration in [phase-4-integration.md](phase-4-integration.md), update [INFRA_CHANGELOG.md](INFRA_CHANGELOG.md), and tag `v0.1`
 
 ---
 
