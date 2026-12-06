@@ -64,7 +64,7 @@ async function main() {
   const idemKey = 'idem-' + Date.now();
   const idemPayload = JSON.stringify({
     items: [{ productId: prod.id, quantity: 1, size: prod.sizes?.[0] || 'M', color: prod.colors?.[0]?.name || 'Default' }],
-    shippingAddress: { fullName: 'Concurrency Tester', address: '1 Rue Didouche', city: 'Algiers', postalCode: '16000', country: 'Algeria' },
+    shippingAddress: { fullName: 'Concurrency Tester', street: '1 Rue Didouche', city: 'Algiers', postalCode: '16000', country: 'Algeria' },
     paymentMethod: 'card',
   });
   const idemResults = await Promise.all(
@@ -96,7 +96,7 @@ async function main() {
         },
         body: JSON.stringify({
           items: [{ productId: prod.id, quantity: rem, size: prod.sizes?.[0] || 'M', color: prod.colors?.[0]?.name || 'Default' }],
-          shippingAddress: { fullName: 'Concurrency Tester', address: '1 Rue Didouche', city: 'Algiers', postalCode: '16000', country: 'Algeria' },
+          shippingAddress: { fullName: 'Concurrency Tester', street: '1 Rue Didouche', city: 'Algiers', postalCode: '16000', country: 'Algeria' },
           paymentMethod: 'card',
         }),
       })
