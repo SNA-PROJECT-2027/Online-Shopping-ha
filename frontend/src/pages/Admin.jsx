@@ -25,11 +25,9 @@ const IMAGE_PRESETS = [
   { label: "Men's Tee (Ocean)", value: "/images/catalog/men-s-t-shirt-ocean.jpg" },
   { label: "Hoodie (Purple)", value: "/images/catalog/hoodie-purple.jpg" },
   { label: "Hoodie (Red)", value: "/images/catalog/hoodie-red.jpg" },
-  { label: "Women's Crewneck (Green)", value: "/images/catalog/women-s-crewneck-green.jpg" },
   { label: "Half Zip (Olive)", value: "/images/catalog/half-zip-olive.jpg" },
   { label: "Puffer Jacket (Ocean)", value: "/images/catalog/puffer-jacket-ocean.jpg" },
   { label: "Seersucker Shirt", value: "/images/prod-seersucker-shirt.jpg" },
-  { label: "Women's Trench", value: "/images/prod-women-trench.jpg" },
 ];
 
 const EMPTY_PRODUCT_FORM = {

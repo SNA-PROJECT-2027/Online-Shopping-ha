@@ -17,8 +17,8 @@ const HERO_SLIDES = [
   {
     title: "NEW\nCOLLECTION",
     season: "Summer\n2024",
-    leftImage: "/images/hero-look-1.jpg",
-    leftAlt: "Summer 2024 Tailored Ivory Knit & Trousers",
+    leftImage: "/images/prod-seersucker-shirt.jpg",
+    leftAlt: "Summer 2024 Seersucker Shirt",
     leftLink: "/collections?collection=Summer%202024",
     rightImage: "/images/hero-look-2.jpg",
     rightAlt: "Summer 2024 Embroidered Black Tee",
@@ -27,11 +27,11 @@ const HERO_SLIDES = [
   {
     title: "XIV\nATELIER",
     season: "Archive\n23-24",
-    leftImage: "/images/prod-women-trench.jpg",
-    leftAlt: "Cropped Wool Blend Trench",
-    leftLink: "/collections?category=women",
-    rightImage: "/images/lookbook-arch.jpg",
-    rightAlt: "Architectural Coat Editorial",
+    leftImage: "/images/Casual Jacket.png",
+    leftAlt: "Crafted Atelier Jacket",
+    leftLink: "/collections?category=men",
+    rightImage: "/images/hoodie.png",
+    rightAlt: "Atelier Fleece Editorial",
     rightLink: "/collections?collection=XIV%2023-24",
   },
 ];
@@ -479,8 +479,8 @@ export default function Home() {
         <div className="mt-16 grid grid-cols-2 lg:grid-cols-4 gap-6 items-start">
           <div className="aspect-[3/4] overflow-hidden border border-[#dcdcd6] bg-[#e9e9e5]">
             <img
-              src="/images/lookbook-arch.jpg"
-              alt="Architectural tailoring"
+              src="/images/hero-look-2.jpg"
+              alt="Minimalist editorial look"
               className="w-full h-full object-cover"
             />
           </div>
@@ -493,15 +493,15 @@ export default function Home() {
           </div>
           <div className="aspect-[3/4] overflow-hidden border border-[#dcdcd6] bg-[#e9e9e5]">
             <img
-              src="/images/hero-look-1.jpg"
+              src="/images/prod-blurred-tee.jpg"
               alt="Minimalist essentials"
               className="w-full h-full object-cover"
             />
           </div>
           <div className="aspect-[3/4] overflow-hidden border border-[#dcdcd6] bg-[#e9e9e5] lg:mt-10">
             <img
-              src="/images/prod-women-trench.jpg"
-              alt="Atelier coat finish"
+              src="/images/prod-seersucker-shirt.jpg"
+              alt="Atelier shirt finish"
               className="w-full h-full object-cover"
             />
           </div>
