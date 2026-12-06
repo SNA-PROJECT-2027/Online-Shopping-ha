@@ -1,0 +1,167 @@
+% ---------------------------------------------------------------------------
+% Database tier (Member 2).  Include from main.tex with:  \input{sections/database}
+% Packages needed in the main preamble: graphicx, booktabs, array, tabularx (optional), hyperref
+% Figures expected in report/figures/: replication.png, failover-sequence.png
+% ---------------------------------------------------------------------------
+
+\section{Database Tier: Replication and Failover}
+\label{sec:database}
+
+\subsection{Role in the architecture}
+
+The third tier of the platform stores everything that must survive failures: customer accounts, the product catalogue with stock levels, shopping carts and orders. The assignment asks for a \emph{replicated} relational database with a failover procedure that keeps stored orders and stock levels persistent and consistent. We chose PostgreSQL 16 for the data, Patroni for cluster management and automatic failover, etcd as the distributed store used for leader election, HAProxy to route traffic to the correct node, and PgBouncer as the single, stable endpoint used by the application servers. Everything runs as Docker containers started by Docker Compose.
+
+\subsection{Architecture and components}
+
+Figure~\ref{fig:replication} shows the database tier. The application servers never talk to a PostgreSQL node directly: they connect to PgBouncer, which forwards to a second HAProxy instance (``HAProxy-DB''), which in turn selects the node that is currently the primary.
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{figures/replication.png}{\includegraphics[width=0.62\textwidth]{figures/replication.png}}{\fbox{figure replication.png missing}}
+  \caption{Database tier: replication and routing.}
+  \label{fig:replication}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{@{}l p{0.30\textwidth} p{0.40\textwidth}@{}}
+    \toprule
+    \textbf{Component} & \textbf{Technology} & \textbf{Role}\\
+    \midrule
+    \texttt{pg1}, \texttt{pg2} & PostgreSQL 16 managed by Patroni & One primary and one replica. Patroni starts PostgreSQL, configures replication and promotes the replica when the primary fails.\\
+    \texttt{etcd} & etcd 3.5 (single node) & Stores the cluster state and the leader lock (TTL 20~s). Only the node holding the lock may act as primary, which prevents two primaries (split brain).\\
+    \texttt{haproxy-db} & HAProxy 2.9 & Port 5000 is routed to the primary, port 5001 to the healthy replica. It asks each node's Patroni REST API (\texttt{GET /primary}, \texttt{GET /replica}) instead of only checking that a port is open.\\
+    \texttt{pgbouncer} & PgBouncer 1.22 & Single DB endpoint (port 6432) with connection pooling in transaction mode. Database \texttt{shopdb} reaches the primary; \texttt{shopdb\_ro} reaches the replica for read-only queries.\\
+    \bottomrule
+  \end{tabular}
+  \caption{Components of the database tier.}
+  \label{tab:db-components}
+\end{table}
+
+\paragraph{Network isolation.} The \texttt{db-net} Docker network is declared \texttt{internal}: nothing outside Docker can reach PostgreSQL or etcd. PgBouncer is the only component attached to both \texttt{app-net} and \texttt{db-net}, so it is the only door into the tier. (For development, its port 6432 is also published to the host.) Passwords are hashed with \texttt{scram-sha-256}.
+
+\subsection{Data model and integrity rules}
+
+The schema is created once, when the cluster is first bootstrapped, from \texttt{db/init/schema.sql}. The tables are summarised in Table~\ref{tab:db-tables}. The important design decision is that \emph{the database itself enforces the business rules}, so that integrity does not depend on every application server behaving correctly.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{@{}l p{0.68\textwidth}@{}}
+    \toprule
+    \textbf{Table} & \textbf{Content and rules}\\
+    \midrule
+    \texttt{users} & Unique username, bcrypt password hash, administrator flag.\\
+    \texttt{products} & Price, \texttt{stock} with \texttt{CHECK (stock >= 0)}, and \texttt{initial\_stock} (used by the consistency check).\\
+    \texttt{cart\_items} & The shopping cart, stored in the database so that any application server can serve any user and the application tier stays stateless.\\
+    \texttt{orders} & Total and status; \texttt{UNIQUE (user\_id, idempotency\_key)} rejects a duplicate submission of the same order.\\
+    \texttt{order\_items} & Quantity and the unit price at the time of purchase.\\
+    \bottomrule
+  \end{tabular}
+  \caption{Database tables.}
+  \label{tab:db-tables}
+\end{table}
+
+An order is placed in a single transaction: the product row is locked (\texttt{SELECT ... FOR UPDATE}), the stock is checked and decremented, and the order and its items are inserted. Two layers protect the stock. The row lock serialises concurrent buyers of the last item, and the \texttt{CHECK} constraint would reject a negative value even if the application logic were wrong. In a preliminary test on a single PostgreSQL server, 40 clients competed for 3 units of one product and 30 clients for 10 units of another: exactly 13 orders were created and no stock went negative.
+
+\subsection{Replication and failover configuration}
+
+Table~\ref{tab:db-config} lists the main configuration choices and the reason for each.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{@{}p{0.31\textwidth} p{0.62\textwidth}@{}}
+    \toprule
+    \textbf{Setting} & \textbf{Justification}\\
+    \midrule
+    \texttt{synchronous\_mode: true} & A commit is acknowledged only after the replica has the data, so a failover loses no committed order. The cost is slightly slower writes. If the replica is lost, Patroni falls back to asynchronous replication so that the primary keeps accepting writes.\\
+    \texttt{ttl 20, loop\_wait 5, retry\_timeout 5} & Shorter than the defaults, for a faster failover. Patroni requires \texttt{ttl} $\geq$ \texttt{loop\_wait} + 2 $\times$ \texttt{retry\_timeout}.\\
+    \texttt{use\_pg\_rewind}, data checksums & The old primary can rejoin as a replica without a full re-copy of the data.\\
+    \texttt{use\_slots: true} & Replication slots keep the WAL that a lagging replica still needs.\\
+    HAProxy \texttt{option httpchk GET /primary} & Routes by the \emph{role} reported by Patroni, so a node that is running but is not the primary never receives writes.\\
+    \texttt{on-marked-down shutdown-sessions} & Connections to a node declared down are closed immediately, so clients reconnect to the new primary instead of waiting on a dead connection.\\
+    PgBouncer \texttt{transaction} pooling & Many application connections share a few database connections. A short \texttt{server\_lifetime} and fast login retries speed up recovery after a failover.\\
+    \texttt{restart: "no"} on \texttt{pg1}, \texttt{pg2} & Failover tests stop nodes on purpose; the scripts, not Docker, bring them back.\\
+    \bottomrule
+  \end{tabular}
+  \caption{Configuration choices for the database tier.}
+  \label{tab:db-config}
+\end{table}
+
+\subsubsection{How a failover happens}
+
+Figure~\ref{fig:failover} shows the sequence. In normal operation the primary renews its leader lock in etcd every 5~seconds. If the primary crashes, the lock expires after the 20~second TTL, the replica acquires it, promotes itself to primary and starts a new PostgreSQL timeline. HAProxy-DB sees the Patroni health checks change (the new primary answers \texttt{/primary} with 200, the old one fails) and moves port 5000 to the new node. Requests sent during the window fail; the client must retry. When the old primary is restarted, Patroni rewinds it and it rejoins automatically as a synchronous replica.
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{figures/failover-sequence.png}{\includegraphics[width=\textwidth]{figures/failover-sequence.png}}{\fbox{figure failover-sequence.png missing}}
+  \caption{Failover of the primary database.}
+  \label{fig:failover}
+\end{figure}
+
+\subsection{Tests and results}
+
+All tests were run on the full Docker Compose deployment on one machine. The scripts and the saved output are in the repository (\texttt{scripts/}, \texttt{tests/db-failover/}, \texttt{docs/evidence/}).
+
+\subsubsection{Test 2: failure of the primary database}
+
+\textbf{Procedure.} \texttt{scripts/failover-db.sh} identifies the current primary, writes a marker row through PgBouncer, kills the primary container (simulating a crash), measures the time until the replica is promoted, then repeats the write through PgBouncer.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{@{}p{0.55\textwidth} p{0.38\textwidth}@{}}
+    \toprule
+    \textbf{Observation} & \textbf{Result}\\
+    \midrule
+    Replica promoted to primary & 17~s after the crash\\
+    Writes working again through PgBouncer & 22~s after the crash\\
+    Marker row written before the crash & present after the failover\\
+    HAProxy-DB & port 5000 moved to the new primary, port 5001 to the other node\\
+    Old primary restarted & rejoined as synchronous standby, lag 0 (timeline 1 $\to$ 2)\\
+    Consistency check after the failover & passed\\
+    \bottomrule
+  \end{tabular}
+  \caption{Test 2: primary failure.}
+  \label{tab:test2}
+\end{table}
+
+\subsubsection{Test 4: orders placed during a failure (durability and consistency)}
+
+\textbf{Procedure.} \texttt{tests/db-failover/orders-during-failover.sh} starts four concurrent clients that place orders continuously through PgBouncer. After 10~s the primary is killed. When a request fails, the client retries it \emph{with the same idempotency key}. The clients keep running for 20~s after the promotion. After the old primary has rejoined, the script checks that every order acknowledged to a client is in the database, that no key is stored twice, and that the stock and total invariants hold.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{@{}p{0.62\textwidth} r@{}}
+    \toprule
+    \textbf{Measure} & \textbf{Result}\\
+    \midrule
+    Orders attempted by the clients & 384\\
+    Orders that needed more than one attempt (caught by the failover) & 4\\
+    Slowest order, including the failover & 24.2~s\\
+    Time until the new primary was available & 23~s\\
+    Orders that never succeeded & 0\\
+    \textbf{Acknowledged orders missing from the database} & \textbf{0}\\
+    \textbf{Duplicate orders (same idempotency key stored twice)} & \textbf{0}\\
+    Consistency checks (see below) & all passed\\
+    \bottomrule
+  \end{tabular}
+  \caption{Test 4: 384 orders placed while the primary was killed.}
+  \label{tab:test4}
+\end{table}
+
+The consistency script (\texttt{scripts/check-consistency.sh}) verifies four invariants: no product has negative stock; for every product \texttt{stock} + units sold = \texttt{initial\_stock}; every order total equals the sum of its items; and no order is without items. All four reported zero violations before and after the failovers.
+
+\paragraph{Observations.}
+\begin{itemize}
+  \item The promotion time varied between 17 and 23~s over the runs, which is consistent with the 20~s lock TTL. During this window writes fail, so the application tier must retry; \emph{no committed order was lost}.
+  \item In this run no order had its acknowledgement lost in the crash, so the idempotency key was not needed to suppress a second copy. The guarantee still holds because it is enforced by the unique constraint, which rejects a repeated key.
+  \item Sequence values (\texttt{serial} identifiers) are pre-allocated in blocks, so after a failover the identifiers can jump (for example from 1 to 34 in one test). Order identifiers are therefore not gap-free, and the application must not rely on consecutive numbers.
+\end{itemize}
+
+\subsection{Limitations}
+
+The current design still contains single points of failure: the two HAProxy instances, PgBouncer, the single etcd node, and the single Docker host. In a production setting they would be removed with redundant load balancers (for example with keepalived), a three-node etcd cluster, and nodes on separate machines. Failover is not instantaneous: for roughly 20~seconds writes are unavailable, and clients must retry requests, using the same idempotency key, to avoid losing or duplicating an order.

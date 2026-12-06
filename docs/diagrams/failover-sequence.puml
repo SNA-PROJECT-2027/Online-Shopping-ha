@@ -1,0 +1,44 @@
+@startuml
+title Failover of the primary database (sequence)
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+autonumber
+
+participant "Client / App" as C
+participant "PgBouncer" as B
+participant "HAProxy-DB" as H
+participant "pg1 (primary)" as P1
+participant "pg2 (replica)" as P2
+database "etcd" as E
+
+== Normal operation ==
+C -> B : INSERT order
+B -> H : :5000
+H -> P1 : forwarded (health check /primary = 200)
+P1 -> P2 : WAL (synchronous)
+P2 --> P1 : flushed
+P1 --> C : COMMIT acknowledged
+P1 -> E : renew leader lock every loop (5 s)
+
+== Primary crashes ==
+P1 -[#red]x P1 : crash
+C -> B : INSERT order
+B -> H : :5000
+H --> B : connection fails
+B --> C : error
+note right of C : the client retries the SAME\nidempotency key
+
+== Promotion (about 17-23 s measured) ==
+E -> E : leader lock expires (TTL 20 s)
+P2 -> E : acquires leader lock
+P2 -> P2 : promote to primary (timeline +1)
+H -> P2 : health check /primary = 200
+H -> P1 : health check fails: removed from :5000
+
+== Service restored ==
+C -> B : INSERT order (retry, same key)
+B -> H : :5000
+H -> P2 : forwarded to the new primary
+P2 --> C : COMMIT acknowledged
+note over P1, P2 : old primary restarted later:\npg_rewind, rejoins as replica
+@enduml
