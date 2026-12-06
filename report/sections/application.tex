@@ -1,0 +1,28 @@
+% ---------------------------------------------------------------------------
+% Application Tier: Frontend & Stateless Backend API (Member 3)
+% ---------------------------------------------------------------------------
+
+\section{Application Tier: Frontend and Backend API}
+\label{sec:application}
+
+\subsection{Stateless Frontend (React + Nginx)}
+
+The first tier is a React single-page application compiled into static assets and served by Nginx (\texttt{frontend/Dockerfile}, \texttt{frontend/nginx/nginx.conf}). Because all user state is stored either client-side (JWT token in \texttt{localStorage}) or in PostgreSQL (cart and orders), the frontend container is completely stateless and exposes \texttt{GET /nginx-health} for Docker health checks. Figure~\ref{fig:frontend-ui} shows the live storefront served through HAProxy \#1 on port \texttt{80}.
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{figures/fig2-frontend-ui.png}{\includegraphics[width=0.92\textwidth]{figures/fig2-frontend-ui.png}}{\fbox{fig2-frontend-ui.png missing}}
+  \caption{Live React + Nginx shopping interface served behind HAProxy \#1 (\texttt{http://localhost/}).}
+  \label{fig:frontend-ui}
+\end{figure}
+
+\subsection{Distributed Backend API (Node.js / Express)}
+
+The second tier consists of three identical Node.js/Express replicas (\texttt{app1}, \texttt{app2}, \texttt{app3}) listening on port \texttt{3000}. Key design choices include:
+
+\begin{itemize}
+  \item \textbf{Stateless JWT Authentication (\texttt{backend/src/middleware/auth.js}):} \texttt{/api/auth/login} and \texttt{/api/auth/register} issue signed JWTs using a shared \texttt{JWT\_SECRET}, allowing any replica to verify requests independently without sticky sessions.
+  \item \textbf{Health \& Observability Endpoints:} \texttt{GET /health} checks database connectivity for HAProxy \#1, while \texttt{GET /api/ping} and the \texttt{X-App-Server} / \texttt{X-Backend-Server} headers identify which replica handled each request.
+  \item \textbf{Order Integrity \& Idempotency (\texttt{backend/src/routes/orders.js}):} Order creation runs inside a single PostgreSQL transaction using \texttt{SELECT ... FOR UPDATE} row locks to prevent negative stock and an \texttt{Idempotency-Key} header backed by a unique constraint to reject duplicate submissions.
+  \item \textbf{Database Pool \& Retry Logic:} All three replicas connect exclusively to \texttt{pgbouncer:6432} (\texttt{shopdb} for writes, \texttt{shopdb\_ro} for reads), surviving primary failovers without reconfiguring the application tier.
+\end{itemize}

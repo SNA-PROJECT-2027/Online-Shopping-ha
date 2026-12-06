@@ -1,0 +1,64 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue
+}
+
+\title{
+  \textbf{Distributed Online Shopping Platform}\\[0.5em]
+  \large High-Availability Multi-Tier Architecture, Replication, and Failover
+}
+\author{
+  \textbf{Module:} Systems \& Network Administration (M1-RSE)\\
+  University of Algiers 1 --- Faculty of Science, Department of Computer Science\\[0.8em]
+  \small
+  \textbf{Member 1:} Infrastructure, Load Balancing \& Monitoring \quad|\quad
+  \textbf{Member 2:} Database Tier (Patroni/HAProxy-DB/PgBouncer) \quad|\quad
+  \textbf{Member 3:} Application Tier (React/Express/JWT)
+}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+This report presents the design, implementation, and experimental validation of a fault-tolerant, multi-tier online shopping platform deployed with Docker Compose. The architecture separates traffic into three isolated networks (\texttt{frontend-net}, \texttt{app-net}, and internal \texttt{db-net}), places a stateless React/Nginx frontend and three stateless Node.js/Express replicas behind HAProxy~\#1, and persists data in a synchronous PostgreSQL~16 cluster managed by Patroni and \texttt{etcd} behind HAProxy~\#2 and PgBouncer. Automated tests confirm uniform load distribution (33.3\% per replica), automatic recovery from application server crashes, automatic primary database promotion without data loss, and strict stock and idempotency invariants under concurrent load.
+\end{abstract}
+
+\tableofcontents
+\listoffigures
+\newpage
+
+\section{Introduction}
+\label{sec:intro}
+
+Modern online shopping platforms must remain available and preserve data consistency even when individual servers crash or concurrent buyers compete for limited inventory. Following the project specification, our group built a three-tier distributed system in which:
+\begin{enumerate}
+  \item \textbf{HAProxy \#1} acts as the single public entry point on port \texttt{80}, routing static storefront traffic to a stateless Nginx/React container and balancing \texttt{/api} requests across three Express replicas.
+  \item \textbf{Stateless Application Replicas} authenticate users with JWTs and execute order transactions atomically using \texttt{SELECT ... FOR UPDATE} and \texttt{Idempotency-Key} deduplication.
+  \item \textbf{Replicated PostgreSQL Tier} pairs two Patroni-managed PostgreSQL~16 nodes with \texttt{etcd} leader election, HAProxy~\#2 role-based routing, and PgBouncer connection pooling inside an isolated \texttt{db-net} network.
+\end{enumerate}
+
+\input{sections/architecture}
+\input{sections/application}
+\input{sections/database}
+\input{sections/tests}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+The integrated 10-container platform satisfies all architectural, functional, and resilience requirements. All five automated test scenarios passed on the live stack: HAProxy~\#1 distributes requests evenly across \texttt{app1..app3} and isolates crashed nodes within seconds; Patroni and HAProxy~\#2 promote a synchronous replica on primary failure with zero committed data loss; and PostgreSQL transactions enforce non-negative stock and idempotent order creation under concurrent load.
+
+\end{document}

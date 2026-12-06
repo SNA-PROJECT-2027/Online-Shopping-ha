@@ -1,0 +1,84 @@
+% ---------------------------------------------------------------------------
+% Integration & Resilience Test Results (All Members)
+% ---------------------------------------------------------------------------
+
+\section{Experimental Validation and Test Scenarios}
+\label{sec:tests}
+
+All five test scenarios were executed live against the full 10-container Docker Compose deployment via automated scripts in \texttt{tests/}.
+
+\subsection{Test 1: Application Server Failure and Recovery}
+
+\textbf{Procedure.} \texttt{tests/app-failure/run.sh app2 /api/products} sends continuous \texttt{GET /api/products} requests every 0.3~s across three phases: a 4~s \emph{baseline}, a \emph{degraded} phase triggered by \texttt{scripts/kill-node.sh app2}, and a \emph{recovered} phase triggered by \texttt{scripts/restore-node.sh app2}.
+
+\textbf{Results.} HAProxy \#1 detected the crash and marked \texttt{app2} \texttt{DOWN} in \textbf{10~s} (Figure~\ref{fig:haproxy-degraded}), routing all subsequent traffic cleanly to \texttt{app1} and \texttt{app3}. Only 2 requests failed during the initial \texttt{fall 2 @ 2s} detection window (\texttt{baseline}: 6/6 HTTP 200; \texttt{degraded}: 11/13 HTTP 200; \texttt{recovered}: 16/16 HTTP 200). After restart, \texttt{app2} returned to \texttt{UP} in \textbf{7~s} and automatically rejoined round-robin rotation (Figure~\ref{fig:test1}).
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{figures/fig6-haproxy-stats-degraded.png}{\includegraphics[width=0.92\textwidth]{figures/fig6-haproxy-stats-degraded.png}}{\fbox{fig6-haproxy-stats-degraded.png missing}}
+  \caption{HAProxy \#1 dashboard showing \texttt{app2} marked \texttt{DOWN} while \texttt{app1} and \texttt{app3} continue serving.}
+  \label{fig:haproxy-degraded}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{figures/fig7-test1-app-failure.png}{\includegraphics[width=0.92\textwidth]{figures/fig7-test1-app-failure.png}}{\fbox{fig7-test1-app-failure.png missing}}
+  \vspace{0.4em}
+  \IfFileExists{figures/fig7-test1-app-failure_1.png}{\includegraphics[width=0.92\textwidth]{figures/fig7-test1-app-failure_1.png}}{\fbox{fig7-test1-app-failure\_1.png missing}}
+  \caption{Test 1 automated execution and per-phase request summary.}
+  \label{fig:test1}
+\end{figure}
+
+\subsection{Test 2: Primary Database Failure and Promotion}
+
+\textbf{Procedure.} \texttt{tests/db-failover/run.sh} (wrapping \texttt{scripts/failover-db.sh}) records a marker row through PgBouncer, kills the current Patroni primary, waits for the replica to be promoted, and verifies that writes resume through PgBouncer.
+
+\textbf{Results.} As shown in Figure~\ref{fig:test2}, Patroni promoted the synchronous standby after the \texttt{etcd} leader lock expired, HAProxy-DB switched port \texttt{5000} to the new primary, and the pre-failover marker row remained intact.
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{figures/fig8-test2-db-failover1_1.png}{\includegraphics[width=0.92\textwidth]{figures/fig8-test2-db-failover1_1.png}}{\fbox{fig8-test2-db-failover1\_1.png missing}}
+  \vspace{0.4em}
+  \IfFileExists{figures/fig8-test2-db-failover1_2.png}{\includegraphics[width=0.92\textwidth]{figures/fig8-test2-db-failover1_2.png}}{\fbox{fig8-test2-db-failover1\_2.png missing}}
+  \caption{Test 2: Patroni primary failover, promotion, and write recovery through PgBouncer.}
+  \label{fig:test2}
+\end{figure}
+
+\subsection{Test 3: Load-Balancing Distribution Under Normal Load}
+
+\textbf{Procedure.} \texttt{tests/lb-distribution/run.sh 150 10 /api/products} launches 10 concurrent workers sending 150 \texttt{GET /api/products} requests through HAProxy \#1 and tallies the \texttt{X-Backend-Server} header.
+
+\textbf{Results.} All \textbf{150/150} requests returned HTTP \texttt{200} in \textbf{1.77~s} (\textbf{84.8~req/s}, $p_{50}=77.2$~ms, $p_{95}=472.2$~ms) with an exact \textbf{50 / 50 / 50 (33.3\%)} distribution across \texttt{app1}, \texttt{app2}, and \texttt{app3} (Figure~\ref{fig:test3}).
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{figures/fig5-test3-lb-distribution.png}{\includegraphics[width=0.92\textwidth]{figures/fig5-test3-lb-distribution.png}}{\fbox{fig5-test3-lb-distribution.png missing}}
+  \caption{Test 3: Exact 33.3\% round-robin distribution across \texttt{app1}, \texttt{app2}, and \texttt{app3}.}
+  \label{fig:test3}
+\end{figure}
+
+\subsection{Test 4: Database Consistency and Durability}
+
+\textbf{Procedure.} \texttt{tests/consistency/run.sh} inspects the Patroni cluster state and runs \texttt{scripts/check-consistency.sh} against the live database.
+
+\textbf{Results.} Both Patroni nodes reported healthy (\texttt{Leader} and \texttt{Sync Standby} with 0~lag), and all four integrity invariants (\texttt{negative\_stock}, \texttt{stock\_vs\_orders\_mismatch}, \texttt{order\_total\_mismatch}, \texttt{orders\_without\_items}) returned \textbf{0 violations} (Figure~\ref{fig:test4}).
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{figures/fig9-test4-db-consistency.png}{\includegraphics[width=0.92\textwidth]{figures/fig9-test4-db-consistency.png}}{\fbox{fig9-test4-db-consistency.png missing}}
+  \caption{Test 4: Patroni cluster health and zero consistency violations.}
+  \label{fig:test4}
+\end{figure}
+
+\subsection{Test 5: Order Concurrency and Idempotency}
+
+\textbf{Procedure.} \texttt{tests/concurrency/run.sh 6} sends 6 parallel \texttt{POST /api/orders} requests with the same \texttt{Idempotency-Key}, followed by 6 parallel orders each requesting the entire remaining stock of a product.
+
+\textbf{Results.} Only \textbf{1} unique order was created for the 6 duplicate submissions (\texttt{201, 200, 200, 200, 200, 200}), and in the oversell race exactly \textbf{1} order succeeded while 5 were rejected, leaving \texttt{final\_stock=0} with no negative stock (Figure~\ref{fig:test5}).
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{figures/fig10-test5-concurrency.png}{\includegraphics[width=0.92\textwidth]{figures/fig10-test5-concurrency.png}}{\fbox{fig10-test5-concurrency.png missing}}
+  \caption{Test 5: Idempotency deduplication and \texttt{SELECT ... FOR UPDATE} oversell protection.}
+  \label{fig:test5}
+\end{figure}

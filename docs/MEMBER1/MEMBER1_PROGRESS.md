@@ -15,7 +15,7 @@
 | **Phase 2** | Lifecycle & failover scripts (`up.sh`, `down.sh`, `kill-node.sh`, `restore-node.sh`) | **Completed & Live-Verified** | [phase-2-scripts.md](phase-2-scripts.md) | `bcc5b87` |
 | **Phase 3** | Automated Test 3 (`lb-distribution`) & Test 1 (`app-failure`) | **Completed & Live-Verified** | [phase-3-tests.md](phase-3-tests.md) | — |
 | **Phase 4** | Full-stack integration (Member 2 DB + Member 3 App + `v0.1` tag) | **Completed & Live-Verified** | [phase-4-integration.md](phase-4-integration.md) | `e08a5e2` |
-| **Phase 5** | Topology diagram, LaTeX report (`main.tex`, `architecture.tex`, `tests.tex`) & demo | **Not Started** | `docs/phases/phase-5-report.md` *(planned)* | — |
+| **Phase 5** | Topology diagram, LaTeX report (`main.tex`, `architecture.tex`, `tests.tex`) & PDF | **Completed & Compiled** | `report/main.tex` | — |
 
 ---
 
@@ -66,13 +66,13 @@
 
 ## Phase 5 — Architecture Diagram, LaTeX Report & Final Demo
 - [ ] Review/update [docs/diagrams/topology.puml](diagrams/topology.puml) and export updated diagram figure into `report/figures/`
-- [ ] Write [report/main.tex](../report/main.tex) (title page, structure, packages, bibliography/includes)
-- [ ] Write `report/sections/architecture.tex` covering:
-  - [ ] Three-network isolation (`frontend-net`, `app-net`, internal `db-net`)
-  - [ ] HAProxy #1 design, `roundrobin` justification (stateless JWT), and active health checks
-  - [ ] Known Single Points of Failure (HAProxy #1, HAProxy #2, PgBouncer, single `etcd`) & mitigation paths
-- [ ] Assemble Member 2 (`database.tex`) and Member 3 (`application.tex`) sections + Member 1 results in `report/sections/tests.tex`
-- [ ] Compile `report/main.tex` to PDF cleanly with zero errors
+- [x] Write [report/main.tex](../report/main.tex) (title page, structure, packages, bibliography/includes)
+- [x] Write `report/sections/architecture.tex` covering:
+  - [x] Three-network isolation (`frontend-net`, `app-net`, internal `db-net`)
+  - [x] HAProxy #1 design, `roundrobin` justification (stateless JWT), and active health checks
+  - [x] Known Single Points of Failure (HAProxy #1, HAProxy #2, PgBouncer, single `etcd`) & mitigation paths
+- [x] Assemble Member 2 (`database.tex`) and Member 3 (`application.tex`) sections + Member 1 results in `report/sections/tests.tex`
+- [x] Compile `report/main.tex` to PDF cleanly with zero errors
 - [ ] Capture normal-mode & degraded-mode demo evidence/recording
 - [ ] Document final review in `docs/phases/phase-5-report.md` and update [INFRA_CHANGELOG.md](INFRA_CHANGELOG.md)
 

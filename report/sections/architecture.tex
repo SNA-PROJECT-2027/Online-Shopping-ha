@@ -1,0 +1,82 @@
+% ---------------------------------------------------------------------------
+% Infrastructure, Network Isolation & Load Balancing (Member 1)
+% ---------------------------------------------------------------------------
+
+\section{System Architecture and Load Balancing}
+\label{sec:architecture}
+
+\subsection{Three-Tier Isolated Network Topology}
+
+To meet the assignment's requirement for clear separation of responsibilities and resilience against component failures, the platform is deployed as 10 Docker containers across three isolated Docker bridge networks defined in \texttt{docker-compose.yml}:
+
+\begin{itemize}
+  \item \textbf{\texttt{frontend-net}:} Connects the public load balancer (\texttt{haproxy}), the stateless web frontend (\texttt{frontend}), and the three application replicas (\texttt{app1}, \texttt{app2}, \texttt{app3}).
+  \item \textbf{\texttt{app-net}:} Connects \texttt{app1}, \texttt{app2}, \texttt{app3} to the database connection pooler (\texttt{pgbouncer}).
+  \item \textbf{\texttt{db-net} (\texttt{internal: true}):} Strictly isolated internal network containing \texttt{pgbouncer}, \texttt{haproxy-db}, \texttt{pg1}, \texttt{pg2}, and \texttt{etcd}. Because \texttt{internal: true} is set, no external traffic or application container can reach PostgreSQL or \texttt{etcd} directly; \texttt{pgbouncer} is the only bridge between \texttt{app-net} and \texttt{db-net}.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{@{}l l l@{}}
+    \toprule
+    \textbf{Service} & \textbf{Network(s)} & \textbf{Port(s)}\\
+    \midrule
+    \texttt{haproxy} (HAProxy \#1) & \texttt{frontend-net} (+ host) & \texttt{80} (HTTP), \texttt{8404} (stats)\\
+    \texttt{frontend} (Nginx + React) & \texttt{frontend-net} & \texttt{80} (internal)\\
+    \texttt{app1}, \texttt{app2}, \texttt{app3} (Express) & \texttt{frontend-net}, \texttt{app-net} & \texttt{3000} (internal)\\
+    \texttt{pgbouncer} & \texttt{app-net}, \texttt{db-net} & \texttt{6432}\\
+    \texttt{haproxy-db} (HAProxy \#2) & \texttt{db-net} & \texttt{5000} (primary), \texttt{5001} (replica)\\
+    \texttt{pg1}, \texttt{pg2} (Patroni + PG16) & \texttt{db-net} & \texttt{5432} (PG), \texttt{8008} (REST)\\
+    \texttt{etcd} & \texttt{db-net} & \texttt{2379}\\
+    \bottomrule
+  \end{tabular}
+  \caption{Container services, network attachments, and ports.}
+  \label{tab:arch-ports}
+\end{table}
+
+Figure~\ref{fig:stack-up} shows the full 10-container stack started via \texttt{scripts/up.sh --full}, and Figure~\ref{fig:net-isolation} confirms that \texttt{app1} can reach \texttt{pgbouncer:6432} while direct connections to \texttt{pg1:5432} and \texttt{etcd:2379} time out.
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{figures/fig1-stack-up.png}{\includegraphics[width=0.92\textwidth]{figures/fig1-stack-up.png}}{\fbox{fig1-stack-up.png missing}}
+  \vspace{0.4em}
+  \IfFileExists{figures/fig1-stack-up-docker.png}{\includegraphics[width=0.92\textwidth]{figures/fig1-stack-up-docker.png}}{\fbox{fig1-stack-up-docker.png missing}}
+  \caption{Full-stack startup (\texttt{scripts/up.sh --full}) and all 10 containers healthy.}
+  \label{fig:stack-up}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{figures/fig4-network-isolation.png}{\includegraphics[width=0.92\textwidth]{figures/fig4-network-isolation.png}}{\fbox{fig4-network-isolation.png missing}}
+  \caption{Network isolation proof from \texttt{app1}: \texttt{pgbouncer} reachable, \texttt{pg1} and \texttt{etcd} blocked.}
+  \label{fig:net-isolation}
+\end{figure}
+
+\subsection{Public Load Balancer (HAProxy \#1)}
+
+HAProxy \#1 (\texttt{haproxy/haproxy.cfg}) is the single public entry point on port \texttt{80}. Its key configuration choices are:
+
+\begin{itemize}
+  \item \textbf{Path-based routing:} An ACL (\texttt{acl is\_api path\_beg /api}) sends API requests to \texttt{api\_servers} (\texttt{app1..app3}) and all other requests (\texttt{/}) to \texttt{frontend\_servers} (Nginx + React).
+  \item \textbf{Round-robin without sticky sessions:} \texttt{api\_servers} uses \texttt{balance roundrobin}. Because user authentication uses stateless JWTs and cart/order state is stored in PostgreSQL, any replica can serve any request.
+  \item \textbf{Active HTTP health checks:} Every 2~seconds, HAProxy sends \texttt{GET /health} and expects HTTP \texttt{200} (\texttt{inter 2s fall 2 rise 2}). A crashed node is marked \texttt{DOWN} after two consecutive failures ($\approx 4$~s) and restored to \texttt{UP} after two consecutive successes.
+  \item \textbf{Dynamic Docker DNS:} \texttt{resolvers docker\_dns} queries Docker's embedded DNS (\texttt{127.0.0.11:53}) with \texttt{init-addr libc,none} so restarted containers re-resolve cleanly even if their IP changes.
+  \item \textbf{Monitoring:} HAProxy injects \texttt{X-Backend-Server: \%s} on \texttt{/api} responses and exposes a live dashboard at \texttt{http://localhost:8404/stats} (Figure~\ref{fig:haproxy-normal}).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{figures/fig3-haproxy-stats-normal.png}{\includegraphics[width=0.95\textwidth]{figures/fig3-haproxy-stats-normal.png}}{\fbox{fig3-haproxy-stats-normal.png missing}}
+  \caption{HAProxy \#1 statistics dashboard (\texttt{:8404/stats}) in normal operation.}
+  \label{fig:haproxy-normal}
+\end{figure}
+
+\subsection{Operational Automation Scripts}
+
+To simplify deployment and failure demonstrations across Linux and Windows (Git Bash), Member~1 implemented shared helpers (\texttt{scripts/\_infra-common.sh}) and four operational scripts:
+\texttt{up.sh} (starts the stack and waits for HAProxy readiness), \texttt{down.sh} (clean teardown), \texttt{kill-node.sh} (simulates a sudden crash with \texttt{docker compose kill} and polls \texttt{/stats;csv} until \texttt{DOWN}), and \texttt{restore-node.sh} (restarts the node, waits for \texttt{UP}, and verifies round-robin rotation).
+
+\subsection{Known Single Points of Failure (SPOFs)}
+
+While the application servers (\texttt{app1..app3}) and PostgreSQL nodes (\texttt{pg1}, \texttt{pg2}) are redundant, the current single-host Compose deployment retains four SPOFs: \textbf{HAProxy \#1}, \textbf{HAProxy \#2}, \textbf{PgBouncer}, and the single \textbf{etcd} node. In production, these would be eliminated using active-passive HAProxy/PgBouncer pairs with Keepalived (VRRP) and a 3-node \texttt{etcd} Raft cluster.
