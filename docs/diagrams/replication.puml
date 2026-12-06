@@ -1,0 +1,27 @@
+@startuml
+title Database tier: replication and routing
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam defaultFontSize 12
+
+package "app-net" {
+  component "App servers\n(Express)" as app
+}
+
+package "db-net  (internal: not reachable from outside Docker)" {
+  component "PgBouncer\n:6432\nconnection pooling\n(shopdb -> primary, shopdb_ro -> replica)" as pgb
+  component "HAProxy-DB\n:5000 primary / :5001 replica\nhealth check: GET /primary, GET /replica" as dbh
+
+  node "pg1\nPatroni + PostgreSQL 16\nREST API :8008" as pg1
+  node "pg2\nPatroni + PostgreSQL 16\nREST API :8008" as pg2
+  database "etcd\nleader lock (TTL 20 s)" as etcd
+}
+
+app --> pgb : single DB endpoint
+pgb --> dbh : TCP
+dbh --> pg1 : :5000 only if /primary = 200
+dbh --> pg2 : :5001 only if /replica = 200
+pg1 --> pg2 : synchronous streaming\nreplication (WAL)
+pg1 ..> etcd : renews leader lock
+pg2 ..> etcd : watches the lock
+@enduml
