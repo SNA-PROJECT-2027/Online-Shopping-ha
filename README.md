@@ -7,7 +7,7 @@
 
 ## 1. Team split
 
-### Member 1: Infrastructure, load balancing and monitoring
+### Member 1: Ouarezki Hamza -Infrastructure, load balancing and monitoring
 **Branch:** `infra`
 
 **Tasks**
@@ -21,7 +21,7 @@
 
 **Tools:** Docker, Docker Compose, HAProxy, Apache Bench / wrk, PlantUML, LaTeX, Git.
 
-### Member 2: Database tier (replication and failover)
+### Member 2: Messaouali Abdelhadi - Database tier (replication and failover)
 **Branch:** `database`
 
 **Tasks**
@@ -35,7 +35,7 @@
 
 **Tools:** PostgreSQL, Patroni, etcd, PgBouncer, HAProxy, psql, Docker Compose, PlantUML, LaTeX, Git.
 
-### Member 3: Application tier (backend and frontend)
+### Member 3: Meziti Aymene Rayan - Application tier (backend and frontend)
 **Branch:** `app`
 
 **Tasks**
